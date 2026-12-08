@@ -314,12 +314,21 @@ async function make(){held='';q.hidden=true;q.style.display='';r.hidden=false;r.
  let rec=null,dest=null;const parts=[];
  if(type&&cv.captureStream){const stream=cv.captureStream(30);if(ac2){dest=ac2.createMediaStreamDestination();stream.addTrack(dest.stream.getAudioTracks()[0])}
   rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);rec.onstop=()=>{if(ac2)ac2.close();done(new Blob(parts,{type:type.split(';')[0]}))}}
- if(ac2)(isClean()?calmMusic:music)(ac2,S,ac2.currentTime+.08,dest?[dest,ac2.destination]:[ac2.destination]);
+ if(ac2){try{await loadSong(ac2)}catch(e){}await soundtrack(ac2,S,ac2.currentTime+.08,dest?[dest,ac2.destination]:[ac2.destination])}
  if(rec)rec.start();
  const t0=performance.now()+80;let last=0;(function f(now){const t=Math.max(0,(now-t0)/1000);if(t<total&&now-last<28)return requestAnimationFrame(f);last=now;draw(x,S,Math.min(t,total-.001));
   if(t<total)requestAnimationFrame(f);else if(rec)rec.stop();else msg.textContent='이 브라우저는 영상 저장이 안 돼. 크롬이나 사파리 최신 버전으로 열어줘.'})(performance.now())}
 
 const FPS=30,SR=48000;
+// 배경음악 (사용자 제공 곡: 귀여운 버전 cute.mp3, 화려한 버전 flashy.mp3)
+const songs={};
+async function loadSong(ctx){const f=isClean()?'cute.mp3':'flashy.mp3';if(songs[f])return songs[f];const ab=await (await fetch(f)).arrayBuffer();
+ return songs[f]=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)})}
+function playSong(ctx,buf,t0,total,outs){const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buf;src.connect(g);outs.forEach(o=>g.connect(o));
+ g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.9,t0+.25);g.gain.setValueAtTime(.9,Math.max(t0+.3,t0+total-1.8));g.gain.linearRampToValueAtTime(0,t0+total);
+ src.start(t0,0,Math.min(total,buf.duration))}
+async function soundtrack(ctx,S,t0,outs){try{return playSong(ctx,await loadSong(ctx),t0,S.total,outs)}catch(e){console.warn('song',e)}
+ (isClean()?calmMusic:music)(ctx,S,t0,outs)}
 async function canFast(){try{
  if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData&&window.Mp4Muxer&&(window.OfflineAudioContext||window.webkitOfflineAudioContext)))return null;
  const a={codec:'mp4a.40.2',sampleRate:SR,numberOfChannels:2,bitrate:128000};if(!(await AudioEncoder.isConfigSupported(a)).supported)return null;
@@ -332,12 +341,16 @@ async function encodeFrames(S,total,cv,x,msg,cfg){
  let fail=null;const onErr=e=>{fail=e};
  // 음악: 오프라인으로 미리 합성
  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,len=Math.ceil(total*SR),oac=new OAC(2,len,SR);
- (isClean()?calmMusic:music)(oac,S,0,[oac.destination]);const buf=await oac.startRendering();
- const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:onErr});ae.configure(cfg.a);
+ await soundtrack(oac,S,0,[oac.destination]);const buf=await oac.startRendering();
+ let aCount=0;const isAAC=cfg.a.codec!=='opus',aDur=Math.round((isAAC?1024:960)/SR*1e6);
+ const ae=new AudioEncoder({output:(c,m)=>{aCount++;let d=new Uint8Array(c.byteLength);c.copyTo(d);
+  if(isAAC&&d.length>9&&d[0]===0xFF&&(d[1]&0xF6)===0xF0)d=d.slice((d[1]&1)?7:9);
+  const desc=m&&m.decoderConfig&&m.decoderConfig.description,meta=desc&&desc.byteLength?m:undefined;
+  mux.addAudioChunkRaw(d,c.type||'key',c.timestamp,c.duration||aDur,meta)},error:onErr});ae.configure(cfg.a);
  const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
  for(let o=0;o<len;o+=4800){const n=Math.min(4800,len-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);
   const ad=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/SR*1e6),data:d});ae.encode(ad);ad.close()}
- await ae.flush();ae.close();if(fail)throw fail;
+ await ae.flush();ae.close();if(fail)throw fail;if(!aCount)throw new Error('no audio')
  // 영상: 한 장씩
  const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:onErr});ve.configure(cfg.v);
  const N=Math.round(total*FPS),dur=Math.round(1e6/FPS);
