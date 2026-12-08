@@ -258,14 +258,17 @@ function cleanScene(x,S,n,p){const s=S[n],time=s.at+p;boil=Math.floor(time*4)%3;
  rise(x,p,.5,()=>{const w=type(x,s.s.replace('🏆 ',''),W/2,sy,48);squiggle(x,W/2,sy+28,w+10,'#ffd633')});
  if(img){rise(x,p,.35,()=>frame(x,img,W/2-35,two?895:850,440,two?450:540,(n%2?.045:-.045),1+p*.02,n*13));hero(x,590,1230,260,time)}
  else hero(x,W/2,two?1140:1100,two?440:500,time)}
-let layer=null;
+let layer=null,held='';
 function cleanDraw(x,S,time){cleanBody(x,S,time);
  // 위쪽 진행 점선 (화려한 버전과 같은 위치)
  for(let j=0;j<S.length;j++){const bw=(W-40)/S.length;x.fillStyle='rgba(0,0,0,.14)';x.fillRect(20+j*bw,24,bw-8,8);x.fillStyle=TXT;x.fillRect(20+j*bw,24,(bw-8)*clamp((time-S[j].at)/S[j].d),8)}}
 function cleanBody(x,S,time){let n=0;while(n<S.length-1&&time>=S[n+1].at)n++;const p=time-S[n].at;
- if(n===0||p>=.35)return cleanScene(x,S,n,p);
+ cleanScene(x,S,n,p);
+ if(n===0||p>=.35)return;
+ // 전환: 이전 장면은 한 번만 그려두고 겹쳐서 흐리게 (매 프레임 두 장면을 그리면 폰에서 끊김)
  if(!layer){layer=document.createElement('canvas');layer.width=W;layer.height=H}
- cleanScene(x,S,n-1,S[n-1].d+p);cleanScene(layer.getContext('2d'),S,n,p);x.save();x.globalAlpha=p/.35;x.drawImage(layer,0,0);x.restore()}
+ const key=n+':'+S.total;if(held!==key){cleanScene(layer.getContext('2d'),S,n-1,S[n-1].d);held=key}
+ x.save();x.globalAlpha=1-p/.35;x.drawImage(layer,0,0);x.restore()}
 // 잔잔한 로파이
 function calmMusic(ac,S,t0,outs){const lp=ac.createBiquadFilter(),g=ac.createGain();lp.type='lowpass';lp.frequency.value=2600;g.gain.value=.8;lp.connect(g);outs.forEach(o=>g.connect(o));
  const tone=(t,f,v,len,type,att,f2)=>{const o=ac.createOscillator(),e=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);
@@ -295,19 +298,19 @@ function music(ac,S,t0,outs){const m=ac.createDynamicsCompressor(),g=ac.createGa
  const hit=t0+drum.at+drum.d;hiss(hit,.6,1.4,5000,'highpass');
  S.slice(1).forEach(s=>hiss(t0+s.at-.12,.2,.2,3000,'bandpass'))}
 
-async function make(){q.hidden=true;q.style.display='';r.hidden=false;r.style.display='contents';
+async function make(){held='';q.hidden=true;q.style.display='';r.hidden=false;r.style.display='contents';
  const S=scenes(),total=S.total,cv=el('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
  const msg=el('p','영상 만드는 중… 화면 끄지 말고 40초만');r.replaceChildren(msg,cv);draw(x,S,0);
  const AC=window.AudioContext||window.webkitAudioContext,ac=AC?new AC():null;if(ac)ac.resume();
  const type=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
  let rec=null,dest=null;const parts=[];
  if(type&&cv.captureStream){const stream=cv.captureStream(30);if(ac){dest=ac.createMediaStreamDestination();stream.addTrack(dest.stream.getAudioTracks()[0])}
-  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);rec.onstop=()=>{if(ac)ac.close();done(new Blob(parts,{type:type.split(';')[0]}))}}
+  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);rec.onstop=()=>{if(ac)ac.close();done(new Blob(parts,{type:type.split(';')[0]}))}}
  if(isClean()&&document.fonts)await Promise.race([Promise.all([700].map(w=>document.fonts.load(w+' 40px "Gaegu"',JSON.stringify(S)+JSON.stringify(A)+'리캡해냈다!거의 다 왔다아직 가는 중그래서올해의 나는…?올해 가장 성장한 점0123456789/'))).catch(()=>{}),new Promise(res=>setTimeout(res,4000))]);
  if(ac)(isClean()?calmMusic:music)(ac,S,ac.currentTime+.08,dest?[dest,ac.destination]:[ac.destination]);
  
  if(rec)rec.start();
- const t0=performance.now()+80;(function f(now){const t=Math.max(0,(now-t0)/1000);draw(x,S,Math.min(t,total-.001));
+ const t0=performance.now()+80;let last=0;(function f(now){const t=Math.max(0,(now-t0)/1000);if(t<total&&now-last<28)return requestAnimationFrame(f);last=now;draw(x,S,Math.min(t,total-.001));
   if(t<total)requestAnimationFrame(f);else if(rec)rec.stop();else msg.textContent='이 브라우저는 영상 저장이 안 돼. 크롬이나 사파리 최신 버전으로 열어줘.'})(performance.now())}
 function done(blob){const ext=blob.type.includes('mp4')?'mp4':'webm',name='board-recap.'+ext,url=URL.createObjectURL(blob);
  const v=el('video');v.src=url;v.controls=v.loop=true;v.playsInline=true;window.result=blob;
