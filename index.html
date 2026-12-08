@@ -27,14 +27,13 @@ button.main,a.btn{background:var(--pink);border-color:var(--pink);color:#fff;box
 button.back{border:0;box-shadow:none;background:none;color:var(--sub);font-size:15px}
 canvas,video{width:100%;max-width:300px;margin:auto;border-radius:18px;display:block;aspect-ratio:9/16;box-shadow:0 14px 40px rgba(20,18,31,.18)}.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.thumbs canvas{aspect-ratio:1;object-fit:cover;border-radius:10px;box-shadow:none}button:disabled{opacity:.5}
 h2{font-size:15px;margin:14px 0 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{width:auto;flex:1 0 auto;padding:12px 14px;font-size:15px}.chips button.on{background:var(--pink);border-color:var(--pink);color:#fff}h1{margin:12px 0 0}.note{color:var(--pink);font-size:14px;font-weight:700;min-height:21px;text-align:center}
-.share{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.share p{grid-column:1/-1;text-align:center;font-size:13px}.share .note{min-height:0;color:var(--pink)}.share button{font-size:15px;padding:13px 8px}.share button.kakao{background:#fee500;border-color:#fee500;color:#191919}
+.share{display:grid;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.share p{grid-column:1/-1;text-align:center;font-size:13px}.share .note{min-height:0;color:var(--pink)}.share button{font-size:15px;padding:13px 8px}
 [hidden]{display:none!important}
 </style></head><body><main>
 <header>2026 Boarder Recap Maker</header>
 <div id="q" style="display:contents"></div>
 <div id="r" hidden style="display:contents"></div>
 </main>
-<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" integrity="sha384-DKYJZ8NLiK8MN4/C5P2dtSmLQ4KwPaoqAfyA/DfmEc1VDxu4yyC7wy6K1Hs90nka" crossorigin="anonymous"></script>
 <script>
 const TYPE={'스팟 산책':['스팟 산책러','타는 시간보다 구경이 더 긴 타입'],'뒷풀이':['뒷풀이 에이스','진짜 세션은 끝나고 시작인 타입'],'트릭':['트릭 장인','성공할 때까지 집에 안 가는 타입'],'스트릿':['거리의 해결사','계단과 턱이 전부 놀이터인 타입'],'파크':['볼 속의 비행사','한 번 더 높이 뜨고 싶은 타입'],'댄싱':['다리 밑 무용수','발보다 마음이 먼저 걷는 타입'],'프리스타일':['무한 도전러','될 때까지 차고 돌리는 타입'],'크루징':['바람 수집가','목적지보다 가는 길이 좋은 타입'],'다운힐':['중력 친화형','내리막만 보면 눈이 빛나는 타입']};
 const A={theme:'화려하게'};let page=0,photos=[],loading=false;
@@ -70,15 +69,12 @@ const PAGES=[
   {k:'goal',q:'내년 목표 (선택)',ph:'예: 대회 나가기',opt:true},
   {k:'theme',q:'영상 스타일',o:['화려하게','깔끔하게']}]]];
 const shown=()=>PAGES[page][1].filter(f=>!f.show||f.show());
-// 사이트 링크 공유 (카카오 키는 사주 페이지와 같음)
-const SITE='https://boarder-recap.vercel.app/',KAKAO_KEY='53eb267967e9b464d84514e58037a848';
-function shareBox(title){const box=el('div','','share'),k=el('button','카카오톡 공유','kakao'),l=el('button','링크 공유'),note=el('p','','note');
- k.onclick=()=>{try{if(!Kakao.isInitialized())Kakao.init(KAKAO_KEY);const link={mobileWebUrl:SITE,webUrl:SITE};
-   Kakao.Share.sendDefault({objectType:'feed',content:{title:'2026 Boarder Recap Maker',description:'몇 번 누르면 완성되는 나의 2026 보드 영상. 너는 어떤 라이더야?',imageUrl:'https://boarder-recap.vercel.app/og.png',imageWidth:1200,imageHeight:630,link},buttons:[{title:'내 리캡 만들기',link}]})}
-  catch(e){note.textContent='카카오톡을 불러오지 못했어. 링크 공유를 눌러줘'}};
+// 사이트 링크 공유
+const SITE='https://boarder-recap.vercel.app/';
+function shareBox(title){const box=el('div','','share'),l=el('button','링크 공유'),note=el('p','','note');
  l.onclick=async()=>{if(navigator.share){try{await navigator.share({url:SITE})}catch(e){}return}
   try{await navigator.clipboard.writeText(SITE);note.textContent='링크 복사했어'}catch(e){note.textContent=SITE}};
- box.append(el('p',title),k,l,note);return box}
+ box.append(el('p',title),l,note);return box}
 function shrink(file){return new Promise(res=>{const im=new Image(),u=URL.createObjectURL(file);
  im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};
  im.onerror=()=>res(null);im.src=u})}
@@ -301,7 +297,7 @@ function done(blob){const ext=blob.type.includes('mp4')?'mp4':'webm',name='board
  const a=el('a','영상 저장','btn');a.href=url;a.download=name;r.replaceChildren(el('h1','완성!'),v,a);
  if(window.claude&&claude.use)claude.use('downloads').then(d=>{if(!d)return;a.removeAttribute('href');a.style.cursor='pointer';a.onclick=()=>d.save({filename:name,data:blob}).catch(()=>{a.textContent='저장이 안 됐어. 다시 눌러줘'})});
  const file=new File([blob],name,{type:blob.type});
- if(navigator.canShare&&navigator.canShare({files:[file]})){const b=el('button','영상 공유하기 (인스타·카톡)','main'),tip=el('p','공유창에서 인스타나 카톡을 골라줘');b.onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')tip.textContent='공유가 안 됐어. 영상 저장 후 인스타에서 올려줘'});a.before(b,tip)}
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const b=el('button','영상 공유하기','main'),tip=el('p','공유창에서 인스타나 카톡을 골라줘');b.onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')tip.textContent='공유가 안 됐어. 영상 저장 후 인스타에서 올려줘'});a.before(b,tip)}
  const other=el('button',isClean()?'화려한 버전으로도 뽑기':'깔끔한 버전으로도 뽑기');other.onclick=()=>{A.theme=isClean()?'화려하게':'깔끔하게';make()};r.append(other);
  r.append(shareBox('친구도 해보라고 보내기'));
  const again=el('button','다시 만들기');again.onclick=()=>location.reload();r.append(again)}
