@@ -306,7 +306,7 @@ async function make(){held='';q.hidden=true;q.style.display='';r.hidden=false;r.
  if(isClean()&&document.fonts)await Promise.race([Promise.all([700].map(w=>document.fonts.load(w+' 40px "Gaegu"',JSON.stringify(S)+JSON.stringify(A)+'리캡해냈다!거의 다 왔다아직 가는 중그래서올해의 나는…?올해 가장 성장한 점0123456789/'))).catch(()=>{}),new Promise(res=>setTimeout(res,4000))]);
  // 1순위: 한 장씩 그려서 인코딩 (폰이 느려도 영상이 끊기지 않음)
  const fast=await canFast();
- if(fast){try{if(ac)ac.close();const blob=await encodeFrames(S,total,cv,x,msg,fast);return done(blob)}catch(e){console.warn('frame encode failed',e);held=''}}
+ if(fast){try{const blob=await encodeFrames(S,total,cv,x,msg,fast);if(ac)ac.close();return done(blob)}catch(e){console.warn('frame encode failed',e);held=''}}
  // 2순위: 실시간 녹화 (구형 브라우저)
  const ac2=ac&&ac.state!=='closed'?ac:(AC?new AC():null);if(ac2)ac2.resume();
  msg.textContent='영상 만드는 중… 화면 끄지 말고 40초만';
@@ -330,27 +330,23 @@ function playSong(ctx,buf,t0,total,outs){const src=ctx.createBufferSource(),g=ct
 async function soundtrack(ctx,S,t0,outs){try{return playSong(ctx,await loadSong(ctx),t0,S.total,outs)}catch(e){console.warn('song',e)}
  (isClean()?calmMusic:music)(ctx,S,t0,outs)}
 async function canFast(){try{
- if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData&&window.Mp4Muxer&&(window.OfflineAudioContext||window.webkitOfflineAudioContext)))return null;
- const a={codec:'mp4a.40.2',sampleRate:SR,numberOfChannels:2,bitrate:128000};if(!(await AudioEncoder.isConfigSupported(a)).supported)return null;
- for(const c of ['avc1.640028','avc1.4d0028','avc1.42002a']){const v={codec:c,width:W,height:H,bitrate:5e6,framerate:FPS,avc:{format:'avc'}};if((await VideoEncoder.isConfigSupported(v)).supported)return {v,a}}
+ if(!(window.VideoEncoder&&window.VideoFrame&&window.Mp4Muxer))return null;
+ for(const c of ['avc1.640028','avc1.4d0028','avc1.42002a']){const v={codec:c,width:W,height:H,bitrate:5e6,framerate:FPS,avc:{format:'avc'}};if((await VideoEncoder.isConfigSupported(v)).supported)return {v}}
  }catch(e){}return null}
+// 미리 압축해둔 노래(ADTS AAC)를 프레임 단위로 잘라 영상에 붙임: 폰의 오디오 인코더를 쓰지 않음
+const aacs={};
+async function songFrames(){const f=isClean()?'cute.aac':'flashy.aac';if(aacs[f])return aacs[f];
+ const raw=new Uint8Array(await (await fetch(f)).arrayBuffer()),out=[];
+ for(let o=0;o+7<raw.length;){if(raw[o]!==0xFF||(raw[o+1]&0xF6)!==0xF0)throw new Error('bad aac');const len=((raw[o+3]&3)<<11)|(raw[o+4]<<3)|(raw[o+5]>>5),hl=(raw[o+1]&1)?7:9;out.push(raw.subarray(o+hl,o+len));o+=len}
+ return aacs[f]=out}
 const tick=()=>new Promise(res=>setTimeout(res,0));
 async function encodeFrames(S,total,cv,x,msg,cfg){
  const target=new Mp4Muxer.ArrayBufferTarget();
- const mux=new Mp4Muxer.Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:{codec:cfg.a.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:SR}});
+ const mux=new Mp4Muxer.Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:{codec:'aac',numberOfChannels:2,sampleRate:SR}});
  let fail=null;const onErr=e=>{fail=e};
- // 음악: 오프라인으로 미리 합성
- const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,len=Math.ceil(total*SR),oac=new OAC(2,len,SR);
- await soundtrack(oac,S,0,[oac.destination]);const buf=await oac.startRendering();
- let aCount=0;const isAAC=cfg.a.codec!=='opus',aDur=Math.round((isAAC?1024:960)/SR*1e6);
- const ae=new AudioEncoder({output:(c,m)=>{aCount++;let d=new Uint8Array(c.byteLength);c.copyTo(d);
-  if(isAAC&&d.length>9&&d[0]===0xFF&&(d[1]&0xF6)===0xF0)d=d.slice((d[1]&1)?7:9);
-  const desc=m&&m.decoderConfig&&m.decoderConfig.description,meta=desc&&desc.byteLength?m:undefined;
-  mux.addAudioChunkRaw(d,c.type||'key',c.timestamp,c.duration||aDur,meta)},error:onErr});ae.configure(cfg.a);
- const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
- for(let o=0;o<len;o+=4800){const n=Math.min(4800,len-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);
-  const ad=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/SR*1e6),data:d});ae.encode(ad);ad.close()}
- await ae.flush();ae.close();if(fail)throw fail;if(!aCount)throw new Error('no audio')
+ const frames=await songFrames(),fd=1024/SR,need=Math.min(frames.length,Math.ceil(total/fd));
+ const meta={decoderConfig:{codec:'mp4a.40.2',sampleRate:SR,numberOfChannels:2,description:new Uint8Array([0x11,0x90])}};
+ for(let k=0;k<need;k++)mux.addAudioChunkRaw(frames[k],'key',Math.round(k*fd*1e6),Math.round(fd*1e6),k?undefined:meta);
  // 영상: 한 장씩
  const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:onErr});ve.configure(cfg.v);
  const N=Math.round(total*FPS),dur=Math.round(1e6/FPS);
