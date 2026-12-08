@@ -42,7 +42,7 @@ const skate=()=>A.board==='스케이트보드';
 const DONE=['성공','거의','아직'];
 const PAGES=[
  ['너를 알려줘',[
-  {k:'name',q:'라이더 이름(닉네임)',ph:'예: 우내'},
+  {k:'name',q:'라이더 이름(닉네임)',ph:'예: 홍길동'},
   {k:'board',q:'어떤 보드 타?',o:['롱보드','스케이트보드']},
   {k:'period',q:'탄 지 얼마나 됐어?',o:['6개월 미만','6개월~1년','1~3년','3년 이상']}]],
  ['올해의 스타일',[
@@ -259,7 +259,10 @@ function cleanScene(x,S,n,p){const s=S[n],time=s.at+p;boil=Math.floor(time*4)%3;
  if(img){rise(x,p,.35,()=>frame(x,img,W/2-35,two?895:850,440,two?450:540,(n%2?.045:-.045),1+p*.02,n*13));hero(x,590,1230,260,time)}
  else hero(x,W/2,two?1140:1100,two?440:500,time)}
 let layer=null;
-function cleanDraw(x,S,time){let n=0;while(n<S.length-1&&time>=S[n+1].at)n++;const p=time-S[n].at;
+function cleanDraw(x,S,time){cleanBody(x,S,time);
+ // 위쪽 진행 점선 (화려한 버전과 같은 위치)
+ for(let j=0;j<S.length;j++){const bw=(W-40)/S.length;x.fillStyle='rgba(0,0,0,.14)';x.fillRect(20+j*bw,24,bw-8,8);x.fillStyle=TXT;x.fillRect(20+j*bw,24,(bw-8)*clamp((time-S[j].at)/S[j].d),8)}}
+function cleanBody(x,S,time){let n=0;while(n<S.length-1&&time>=S[n+1].at)n++;const p=time-S[n].at;
  if(n===0||p>=.35)return cleanScene(x,S,n,p);
  if(!layer){layer=document.createElement('canvas');layer.width=W;layer.height=H}
  cleanScene(x,S,n-1,S[n-1].d+p);cleanScene(layer.getContext('2d'),S,n,p);x.save();x.globalAlpha=p/.35;x.drawImage(layer,0,0);x.restore()}
