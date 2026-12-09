@@ -83,7 +83,7 @@ function render(){const bar=el('div','','bar'),fill=el('i');fill.style.width=(pa
  shown().forEach(f=>{nodes.push(el('h2',f.q));
   if(f.o){const box=el('div','','chips');(typeof f.o==='function'?f.o():f.o).forEach(o=>{const b=el('button',o,A[f.k]===o?'on':'');
     b.onclick=()=>{A[f.k]=o;if(f.k==='board'&&A.style&&!PAGES[1][1][0].o().includes(A.style))delete A.style;render()};box.append(b)});nodes.push(box)}
-  else{const i=el('input');i.placeholder=typeof f.ph==='function'?f.ph():f.ph;i.maxLength=14;i.value=A[f.k]||'';i.oninput=()=>A[f.k]=i.value;nodes.push(i)}});
+  else{const i=el('input');i.placeholder=typeof f.ph==='function'?f.ph():f.ph;i.maxLength=f.k==='goal'?42:14;i.value=A[f.k]||'';i.oninput=()=>A[f.k]=i.value;nodes.push(i)}});
  const last=page===PAGES.length-1,b=el('button','다음','main');
  if(last){const f=el('input');f.type='file';f.accept='image/*';f.multiple=true;const th=el('div','','thumbs');th.append(...photos);
   f.onchange=async()=>{const list=[...f.files];if(!list.length)return;loading=true;note.textContent='사진 불러오는 중…';
@@ -182,8 +182,13 @@ function scene(x,S,n,p,time){const s=S[n],beat=(time%BEAT)/BEAT,kick=Math.pow(1-
   x.globalAlpha=out((p-.15)/.4);x.fillStyle=INK;font(x,30,700);x.fillText('올해 가장 성장한 점',W/2,238);x.globalAlpha=1;
   kinetic(x,s.t[0],W/2,340,84,INK,s.ac,p-.2);
   const C=[PINK,BLUE,ORANGE,PURPLE,INK,'#00875f'];
-  s.rows.forEach((r,i)=>{const k=out((p-.5-i*.15)/.45),y=385+i*108,dx=(1-k)*(i%2?W:-W);x.fillStyle=C[i];x.beginPath();x.roundRect(55+dx,y,W-110,98,24);x.fill();
-   x.textAlign='left';x.fillStyle=CREAM;font(x,22,700);x.fillText(r[0],90+dx,y+34);const z=fitSize(x,r[1],40,W-180,900);font(x,z,900);x.fillText(r[1],90+dx,y+80);x.textAlign='center'});
+  const hasGoal=s.rows.some(isGoal),rh=hasGoal?88:98,step=hasGoal?96:108;
+  s.rows.forEach((r,i)=>{const k=out((p-.5-i*.15)/.45),y=385+i*step,dx=(1-k)*(i%2?W:-W);
+   if(isGoal(r)){const w=wrapText(x,r[1],W-180,z=>font(x,z,900),[40,36,32,29,26,24],3),lh=w.z*1.22,h=Math.max(rh,48+w.lines.length*lh+8);
+    x.fillStyle=C[i];x.beginPath();x.roundRect(55+dx,y,W-110,h,24);x.fill();x.textAlign='left';x.fillStyle=CREAM;font(x,22,700);x.fillText(r[0],90+dx,y+34);
+    font(x,w.z,900);w.lines.forEach((l,j)=>x.fillText(l,90+dx,y+44+lh*(j+1)-w.z*.22));x.textAlign='center';return}
+   x.fillStyle=C[i];x.beginPath();x.roundRect(55+dx,y,W-110,rh,24);x.fill();
+   x.textAlign='left';x.fillStyle=CREAM;font(x,22,700);x.fillText(r[0],90+dx,y+(hasGoal?31:34));const z=fitSize(x,r[1],hasGoal?36:40,W-180,900);font(x,z,900);x.fillText(r[1],90+dx,y+(hasGoal?74:80));x.textAlign='center'});
  }else{
   const img=shot(S,n);
   if(img)polaroid(x,img,W/2+(n%2?40:-40),n===0?1065:1000,320,n===0?270:300,(n%2?-.07:.07)+Math.sin(time*2)*.015,pop((p-.35)/.5),1+p*.03);
@@ -199,7 +204,7 @@ function scene(x,S,n,p,time){const s=S[n],beat=(time%BEAT)/BEAT,kick=Math.pow(1-
  // 보드: 굴러가다가 킥플립
  const q=p/s.d,bx=-180+q*(W+360),j=s.list?0:clamp((q-.38)/.24),air=Math.sin(j*Math.PI);
  if(!shot(S,n)&&!s.album&&!s.end){board(x,bx,1130-air*40,j*Math.PI*2,1,s.fg,s.ac);rider(x,bx,1122-air*55,s.list?170:200)}
- if(s.end){if(photos.length){const w=Math.min(150,610/photos.length);photos.forEach((im,i)=>polaroid(x,im,W/2+(i-(photos.length-1)/2)*(w+(photos.length<3?40:0)),1115,w-26,w-26,i%2?.07:-.07,pop((p-1.3-i*.12)/.4),1))}
+ if(s.end){if(photos.length){const w=Math.min(150,610/photos.length);photos.forEach((im,i)=>polaroid(x,im,W/2+(i-(photos.length-1)/2)*(w+(photos.length<3?40:0)),s.rows.some(isGoal)?1170:1115,w-26,w-26,i%2?.07:-.07,pop((p-1.3-i*.12)/.4),1))}
   else{board(x,bx,1180-air*40,j*Math.PI*2,.8,INK,PINK);rider(x,bx,1175-air*100,130)}}
  x.restore();
  if(s.party)confetti(x,p)}
@@ -240,9 +245,14 @@ function paper(x,time){x.fillStyle=PAPER;x.fillRect(0,0,W,H);x.fillStyle=LAV;for
  star(x,640,190,38,Math.sin(time*2)*.2);star(x,70,720,28,-Math.sin(time*2.3)*.2)}
 function cleanScene(x,S,n,p){const s=S[n],time=s.at+p;boil=Math.floor(time*4)%3;paper(x,time);
  if(s.end){rise(x,p,0,()=>marked(x,s.k,W/2,120,48,YEL));rise(x,p,.2,()=>{type(x,'올해 가장 성장한 점',W/2,200,36);marked(x,s.t[0],W/2,300,84,PNK)});
-  const C=[PNK,YEL,LIM,LAV,PNK,YEL];s.rows.forEach((r,i)=>rise(x,p,.5+i*.15,()=>{const y=352+i*104;box(x,60,y,W-120,90,'#fff',i*50);blob(x,160,y+45,150,42,C[i]);type(x,r[0],160,y+56,30,{max:165});type(x,r[1],W-90,y+60,42,{align:'right',max:W-370})}));
-  if(photos.length){const w=Math.min(110,560/photos.length);rise(x,p,1.5,()=>photos.forEach((im,i)=>frame(x,im,W/2+(i-(photos.length-1)/2)*(w+6)-40,1075,w-24,w,i%2?.06:-.06,1,i)))}
-  hero(x,photos.length?640:W/2,1260,photos.length?170:230,time);return}
+  const C=[PNK,YEL,LIM,LAV,PNK,YEL],hasGoal=s.rows.some(isGoal),rh=hasGoal?82:90,step=hasGoal?94:104;
+  s.rows.forEach((r,i)=>rise(x,p,.5+i*.15,()=>{const y=352+i*step;
+   if(isGoal(r)){const w=wrapText(x,r[1],W-200,z=>x.font=`700 ${z}px ${HEAD}`,[42,38,34,31,28,26],3),lh=w.z*1.18,h=Math.max(rh,62+w.lines.length*lh);
+    box(x,60,y,W-120,h,'#fff',i*50);blob(x,160,y+34,150,40,C[i]);type(x,r[0],160,y+45,30,{max:165});
+    w.lines.forEach((l,j)=>type(x,l,W/2,y+58+lh*(j+1)-w.z*.18,w.z,{max:W-200}));return}
+   box(x,60,y,W-120,rh,'#fff',i*50);blob(x,160,y+rh/2,150,42,C[i]);type(x,r[0],160,y+rh/2+11,30,{max:165});type(x,r[1],W-90,y+rh/2+15,hasGoal?40:42,{align:'right',max:W-370})}));
+  if(photos.length){const w=Math.min(110,560/photos.length);rise(x,p,1.5,()=>photos.forEach((im,i)=>frame(x,im,W/2+(i-(photos.length-1)/2)*(w+6)-40,hasGoal?1160:1075,Math.min(w-24,hasGoal?90:999),Math.min(w,hasGoal?110:999),i%2?.06:-.06,1,i)))}
+  hero(x,photos.length?640:W/2,1260,photos.length?(hasGoal?150:170):(hasGoal?200:230),time);return}
  if(s.album){rise(x,p,0,()=>{marked(x,s.k,W/2,170,60,YEL);ticks(x,90,150,-1,TXT)});const lead=albumLead();
   if(p<lead){const each=lead/photos.length,i=Math.min(photos.length-1,Math.floor(p/each)),u=(p-i*each)/each;
    frame(x,photos[i],W/2,650,500,640,(i%2?.05:-.05),1+u*.04,i*9);type(x,`${i+1} / ${photos.length}`,W/2,1060,44)}
@@ -320,6 +330,13 @@ async function make(){held='';q.hidden=true;q.style.display='';r.hidden=false;r.
   if(t<total)requestAnimationFrame(f);else if(rec)rec.stop();else msg.textContent='이 브라우저는 영상 저장이 안 돼. 크롬이나 사파리 최신 버전으로 열어줘.'})(performance.now())}
 
 const FPS=30,SR=48000;
+function wrapText(x,text,maxW,setFont,sizes,maxLines){let best=null;for(const z of sizes){setFont(z);const lines=[];let cur='';
+  const push=w=>{if(!cur&&!w.trim())return;const t=cur+w;if(x.measureText(t).width<=maxW){cur=t;return}
+   if(cur.trim()){lines.push(cur.trim());cur=w.trimStart();if(x.measureText(cur).width<=maxW)return}
+   let c='';for(const ch of cur){if(x.measureText(c+ch).width>maxW){lines.push(c);c=ch}else c+=ch}cur=c};
+  text.split(/(\s+)/).forEach(push);if(cur.trim())lines.push(cur.trim());best={z,lines};if(lines.length<=maxLines)return best}
+ setFont(best.z);return best}
+const isGoal=r=>r[0]==='내년 목표';
 // 배경음악 (사용자 제공 곡: 귀여운 버전 cute.mp3, 화려한 버전 flashy.mp3)
 const songs={};
 async function loadSong(ctx){const f=isClean()?'cute.mp3':'flashy.mp3';if(songs[f])return songs[f];const ab=await (await fetch(f)).arrayBuffer();
@@ -360,10 +377,11 @@ async function encodeFrames(S,total,cv,x,msg,cfg){
 
 function done(blob){const ext=blob.type.includes('mp4')?'mp4':'webm',name='board-recap.'+ext,url=URL.createObjectURL(blob);
  const v=el('video');v.src=url;v.controls=v.loop=true;v.playsInline=true;window.result=blob;
- const a=el('a','영상 저장','btn');a.href=url;a.download=name;r.replaceChildren(el('h1','완성!'),v,a);
- if(window.claude&&claude.use)claude.use('downloads').then(d=>{if(!d)return;a.removeAttribute('href');a.style.cursor='pointer';a.onclick=()=>d.save({filename:name,data:blob}).catch(()=>{a.textContent='저장이 안 됐어. 다시 눌러줘'})});
+ r.replaceChildren(el('h1','완성!'),v);
  const file=new File([blob],name,{type:blob.type});
- if(navigator.canShare&&navigator.canShare({files:[file]})){const b=el('button','영상 공유하기','main'),tip=el('p','공유창에서 인스타나 카톡을 골라줘');b.onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')tip.textContent='공유가 안 됐어. 영상 저장 후 인스타에서 올려줘'});a.before(b,tip)}
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const b=el('button','영상 공유하기','main'),tip=el('p','공유창에서 인스타·카톡을 고르거나 "동영상 저장"을 누르면 앨범에 저장돼');b.onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')tip.textContent='공유가 안 됐어. 다시 눌러줘'});r.append(b,tip)}
+ else{// 공유창이 없는 브라우저(PC 등)만 다운로드 버튼
+  const a=el('a','영상 다운로드','btn');a.href=url;a.download=name;r.append(a)}
  const other=el('button',isClean()?'화려한 버전으로도 뽑기':'귀여운 버전으로도 뽑기');other.onclick=()=>{A.theme=isClean()?'화려하게':'귀엽게';make()};r.append(other);
  r.append(shareBox('친구도 해보라고 보내기'));
  const again=el('button','다시 만들기');again.onclick=()=>location.reload();r.append(again)}
