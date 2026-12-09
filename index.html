@@ -45,7 +45,7 @@ const PAGES=[
  ['너를 알려줘',[
   {k:'name',q:'라이더 이름(닉네임)',ph:'예: 홍길동'},
   {k:'board',q:'어떤 보드 타?',o:['롱보드','스케이트보드']},
-  {k:'period',q:'탄 지 얼마나 됐어?',o:['6개월 미만','6개월~1년','1~3년','3년 이상']}]],
+  {k:'period',q:'탄 지 얼마나 됐어?',o:['6개월 미만','6개월~1년','1~3년','3~6년','6~10년','10년 이상']}]],
  ['올해의 스타일',[
   {k:'style',q:'제일 빠져 있는 장르',o:()=>skate()?['스트릿','파크','프리스타일','크루징','스팟 산책','뒷풀이']:['댄싱','트릭','프리스타일','크루징','다운힐','스팟 산책','뒷풀이']},
   {k:'trick',q:'올해의 기술(또는 목표 기술)',ph:()=>skate()?'예: 알리':'예: 크로스 스텝'},
@@ -109,7 +109,7 @@ function scenes(){const t=TYPE[A.style],EN=skate()?'SKATEBOARD':'LONGBOARD';
  const went=A.comp!=='0번',won=went&&A.award==='탔어';
  const S=[
  {d:2.5,bg:PINK,fg:CREAM,ac:LIME,k:'2026 '+EN,t:[v('name')+'의','RECAP'],s:'올해 얼마나 탔니',mq:EN},
- {d:2.5,bg:LIME,fg:INK,ac:BLUE,k:'보드 위에서 보낸 시간',t:[A.period],s:'아직도 더 타고 싶다',mq:'KEEP PUSHING'},
+ {d:2.5,bg:LIME,fg:INK,ac:BLUE,k:'보드 위에서 보낸 시간',t:[A.period],s:({'6개월 미만':'매일이 새로운 입문자','6개월~1년':'이제 보드가 좀 편해졌다','1~3년':'슬슬 내 스타일이 생겼다','3~6년':'보드 없는 주말은 상상 불가','6~10년':'다리 밑의 터줏대감','10년 이상':'보드가 곧 인생'})[A.period]||'아직도 더 타고 싶다',mq:'KEEP PUSHING'},
  {d:2.5,bg:BLUE,fg:CREAM,ac:YELLOW,k:'올해의 장르',t:[A.style],s:'올해의 기술 · '+v('trick'),mq:'STYLE'},
  {d:2.5,bg:ORANGE,fg:INK,ac:CREAM,k:'올해의 스팟',t:[v('spot')],s:'함께한 사람 · '+mate,mq:'MY SPOT'},
  {d:3.5,bg:PINK,fg:CREAM,ac:YELLOW,k:'올해의 도전',t:[],s:'',mq:'CHALLENGE',list},
@@ -353,7 +353,7 @@ async function canFast(){try{
 // 미리 압축해둔 노래(ADTS AAC)를 프레임 단위로 잘라 영상에 붙임: 폰의 오디오 인코더를 쓰지 않음
 const aacs={};
 async function songFrames(){const f=isClean()?'cute.aac':'flashy.aac';if(aacs[f])return aacs[f];
- const raw=new Uint8Array(await (await fetch(f)).arrayBuffer()),out=[];
+ const raw=window.SONGS&&SONGS[f]?Uint8Array.from(atob(SONGS[f]),c=>c.charCodeAt(0)):new Uint8Array(await (await fetch(f)).arrayBuffer()),out=[];
  for(let o=0;o+7<raw.length;){if(raw[o]!==0xFF||(raw[o+1]&0xF6)!==0xF0)throw new Error('bad aac');const len=((raw[o+3]&3)<<11)|(raw[o+4]<<3)|(raw[o+5]>>5),hl=(raw[o+1]&1)?7:9;out.push(raw.subarray(o+hl,o+len));o+=len}
  return aacs[f]=out}
 const tick=()=>new Promise(res=>setTimeout(res,0));
